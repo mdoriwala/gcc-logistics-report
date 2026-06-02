@@ -1,0 +1,912 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GCC Logistics Cost Analysis — May 2026</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Mono:wght@400;500&family=Outfit:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --navy: #0D1B2A;
+    --navy-mid: #1A2E45;
+    --navy-light: #253D57;
+    --blue: #1E6FBF;
+    --blue-bright: #2E8FE8;
+    --blue-pale: #D6EAFB;
+    --sand: #F5EFE6;
+    --cream: #FAFAF7;
+    --amber: #E07B00;
+    --amber-pale: #FEF3E0;
+    --red: #C0392B;
+    --red-pale: #FDECEA;
+    --green: #1A7A4A;
+    --green-pale: #E6F4ED;
+    --text: #1A1A2E;
+    --text-mid: #4A4A6A;
+    --text-light: #8A8AAA;
+    --border: #E2DDD5;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html { scroll-behavior: smooth; }
+
+  body {
+    font-family: 'Outfit', sans-serif;
+    background: var(--cream);
+    color: var(--text);
+    line-height: 1.65;
+    font-size: 15px;
+  }
+
+  /* ── HERO ───────────────────────────────────── */
+  .hero {
+    background: var(--navy);
+    position: relative;
+    overflow: hidden;
+    padding: 80px 60px 72px;
+  }
+
+  .hero::before {
+    content: '';
+    position: absolute;
+    top: -120px; right: -120px;
+    width: 480px; height: 480px;
+    background: radial-gradient(circle, rgba(46,143,232,0.18) 0%, transparent 70%);
+    border-radius: 50%;
+    pointer-events: none;
+  }
+  .hero::after {
+    content: '';
+    position: absolute;
+    bottom: -80px; left: 30%;
+    width: 320px; height: 320px;
+    background: radial-gradient(circle, rgba(30,111,191,0.12) 0%, transparent 70%);
+    border-radius: 50%;
+    pointer-events: none;
+  }
+
+  .hero-eyebrow {
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--blue-bright);
+    margin-bottom: 20px;
+    opacity: 0;
+    animation: fadeUp 0.7s ease 0.1s forwards;
+  }
+
+  .hero h1 {
+    font-family: 'DM Serif Display', serif;
+    font-size: clamp(36px, 5vw, 60px);
+    line-height: 1.1;
+    color: #ffffff;
+    margin-bottom: 16px;
+    opacity: 0;
+    animation: fadeUp 0.7s ease 0.2s forwards;
+  }
+  .hero h1 em {
+    font-style: italic;
+    color: var(--blue-bright);
+  }
+
+  .hero-meta {
+    font-size: 14px;
+    color: rgba(255,255,255,0.5);
+    margin-bottom: 48px;
+    opacity: 0;
+    animation: fadeUp 0.7s ease 0.3s forwards;
+  }
+  .hero-meta span { margin-right: 24px; }
+
+  .kpi-strip {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 16px;
+    opacity: 0;
+    animation: fadeUp 0.7s ease 0.45s forwards;
+  }
+
+  .kpi-card {
+    background: rgba(255,255,255,0.06);
+    border: 1px solid rgba(255,255,255,0.1);
+    border-radius: 12px;
+    padding: 20px 22px;
+    backdrop-filter: blur(8px);
+  }
+  .kpi-card.danger { border-color: rgba(192,57,43,0.5); background: rgba(192,57,43,0.1); }
+  .kpi-card.warn   { border-color: rgba(224,123,0,0.5);  background: rgba(224,123,0,0.1); }
+  .kpi-card.ok     { border-color: rgba(46,143,232,0.4); background: rgba(46,143,232,0.08); }
+
+  .kpi-value {
+    font-family: 'DM Serif Display', serif;
+    font-size: 38px;
+    line-height: 1;
+    color: #fff;
+    margin-bottom: 6px;
+  }
+  .kpi-card.danger .kpi-value { color: #F08080; }
+  .kpi-card.warn   .kpi-value { color: #FFBE7A; }
+
+  .kpi-label {
+    font-size: 12px;
+    color: rgba(255,255,255,0.5);
+    letter-spacing: 0.02em;
+  }
+
+  /* ── NAV ─────────────────────────────────────── */
+  .sticky-nav {
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    background: rgba(250,250,247,0.92);
+    backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--border);
+    padding: 0 60px;
+    display: flex;
+    gap: 0;
+    overflow-x: auto;
+  }
+  .nav-link {
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--text-light);
+    text-decoration: none;
+    padding: 14px 18px;
+    border-bottom: 2px solid transparent;
+    white-space: nowrap;
+    transition: color 0.2s, border-color 0.2s;
+  }
+  .nav-link:hover { color: var(--blue); border-bottom-color: var(--blue); }
+
+  /* ── LAYOUT ──────────────────────────────────── */
+  .main { max-width: 1100px; margin: 0 auto; padding: 60px 40px; }
+
+  .alert-banner {
+    background: var(--red-pale);
+    border: 1px solid rgba(192,57,43,0.25);
+    border-left: 4px solid var(--red);
+    border-radius: 10px;
+    padding: 16px 20px;
+    margin-bottom: 52px;
+    display: flex;
+    align-items: flex-start;
+    gap: 14px;
+    font-size: 14px;
+    color: #6B1D15;
+    line-height: 1.6;
+  }
+  .alert-icon { font-size: 18px; flex-shrink: 0; margin-top: 1px; }
+
+  /* ── SECTION ─────────────────────────────────── */
+  .section { margin-bottom: 72px; }
+  .section-header {
+    display: flex;
+    align-items: baseline;
+    gap: 16px;
+    margin-bottom: 24px;
+    padding-bottom: 14px;
+    border-bottom: 1px solid var(--border);
+  }
+  .section-num {
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    color: var(--blue-bright);
+    letter-spacing: 0.12em;
+    flex-shrink: 0;
+    margin-top: 3px;
+  }
+  .section h2 {
+    font-family: 'DM Serif Display', serif;
+    font-size: 28px;
+    color: var(--navy);
+    font-weight: 400;
+  }
+
+  .section-intro {
+    font-size: 15px;
+    color: var(--text-mid);
+    margin-bottom: 28px;
+    max-width: 800px;
+    line-height: 1.7;
+  }
+
+  /* ── TABLE ───────────────────────────────────── */
+  .table-wrap { overflow-x: auto; border-radius: 12px; border: 1px solid var(--border); margin-bottom: 20px; box-shadow: 0 2px 12px rgba(0,0,0,0.04); }
+
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  thead tr { background: var(--navy); }
+  thead th {
+    padding: 13px 16px;
+    text-align: left;
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: rgba(255,255,255,0.65);
+    font-weight: 500;
+    white-space: nowrap;
+  }
+  thead th:not(:first-child) { text-align: center; }
+  tbody tr { border-bottom: 1px solid var(--border); transition: background 0.15s; }
+  tbody tr:last-child { border-bottom: none; }
+  tbody tr:hover { background: rgba(30,111,191,0.04); }
+  tbody tr:nth-child(even) { background: rgba(0,0,0,0.018); }
+  tbody tr:nth-child(even):hover { background: rgba(30,111,191,0.04); }
+  td { padding: 12px 16px; color: var(--text); }
+  td:not(:first-child) { text-align: center; }
+  td:first-child { font-weight: 500; }
+
+  .pill {
+    display: inline-block;
+    padding: 3px 10px;
+    border-radius: 20px;
+    font-size: 12px;
+    font-weight: 500;
+    font-family: 'DM Mono', monospace;
+    letter-spacing: 0.03em;
+    white-space: nowrap;
+  }
+  .pill-red   { background: var(--red-pale);   color: var(--red); }
+  .pill-amber { background: var(--amber-pale);  color: var(--amber); }
+  .pill-green { background: var(--green-pale);  color: var(--green); }
+
+  /* ── INSIGHTS ────────────────────────────────── */
+  .insight-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 16px;
+    margin-top: 24px;
+  }
+  .insight-card {
+    background: var(--sand);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 18px 20px;
+  }
+  .insight-card .ic-label {
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--text-light);
+    margin-bottom: 8px;
+  }
+  .insight-card .ic-title {
+    font-weight: 600;
+    font-size: 14px;
+    color: var(--navy);
+    margin-bottom: 6px;
+  }
+  .insight-card .ic-body {
+    font-size: 13px;
+    color: var(--text-mid);
+    line-height: 1.6;
+  }
+  .insight-card.red-card  { border-left: 3px solid var(--red);   background: var(--red-pale); }
+  .insight-card.amber-card { border-left: 3px solid var(--amber); background: var(--amber-pale); }
+  .insight-card.blue-card { border-left: 3px solid var(--blue);  background: var(--blue-pale); }
+
+  /* ── CHART BARS ──────────────────────────────── */
+  .chart-section { margin-bottom: 32px; }
+  .chart-title {
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--text-light);
+    margin-bottom: 14px;
+  }
+  .bar-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 8px;
+    font-size: 13px;
+  }
+  .bar-label { width: 140px; flex-shrink: 0; color: var(--text-mid); text-align: right; font-size: 12px; }
+  .bar-track { flex: 1; background: rgba(0,0,0,0.06); border-radius: 4px; height: 24px; overflow: hidden; position: relative; }
+  .bar-fill {
+    height: 100%;
+    border-radius: 4px;
+    display: flex;
+    align-items: center;
+    padding: 0 10px;
+    transition: width 1.2s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  .bar-fill span { font-family: 'DM Mono', monospace; font-size: 11px; font-weight: 500; white-space: nowrap; }
+  .bar-fill.over { background: linear-gradient(90deg, #E8635A, #C0392B); color: #fff; }
+  .bar-fill.warn  { background: linear-gradient(90deg, #F4A634, #E07B00); color: #fff; }
+  .bar-fill.safe  { background: linear-gradient(90deg, #52C48A, #1A7A4A); color: #fff; }
+  .threshold-line {
+    position: absolute; top: 0; bottom: 0;
+    width: 2px; background: var(--navy);
+    opacity: 0.4;
+  }
+
+  /* ── ACTIONS ─────────────────────────────────── */
+  .action-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .action-card {
+    background: #fff;
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 22px 24px;
+    position: relative;
+    overflow: hidden;
+    transition: box-shadow 0.2s, transform 0.2s;
+  }
+  .action-card:hover { box-shadow: 0 8px 30px rgba(0,0,0,0.08); transform: translateY(-2px); }
+  .action-card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 3px;
+  }
+  .action-card.critical::before { background: var(--red); }
+  .action-card.high::before     { background: var(--amber); }
+  .action-card.ops::before      { background: var(--blue); }
+
+  .action-num {
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    margin-bottom: 8px;
+  }
+  .action-card.critical .action-num { color: var(--red); }
+  .action-card.high     .action-num { color: var(--amber); }
+  .action-card.ops      .action-num { color: var(--blue); }
+
+  .action-title {
+    font-weight: 600;
+    font-size: 15px;
+    color: var(--navy);
+    margin-bottom: 10px;
+    line-height: 1.4;
+  }
+  .action-body {
+    font-size: 13px;
+    color: var(--text-mid);
+    line-height: 1.65;
+  }
+
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 3px 10px;
+    border-radius: 20px;
+    font-size: 10px;
+    font-family: 'DM Mono', monospace;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    font-weight: 500;
+    margin-bottom: 10px;
+  }
+  .badge.critical { background: var(--red-pale);   color: var(--red); }
+  .badge.high     { background: var(--amber-pale);  color: var(--amber); }
+  .badge.ops      { background: var(--blue-pale);   color: var(--blue); }
+
+  /* ── SUMMARY ─────────────────────────────────── */
+  .summary-grid {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 12px;
+  }
+  .sum-card {
+    background: #fff;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 16px;
+    text-align: center;
+  }
+  .sum-dim {
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--text-light);
+    margin-bottom: 10px;
+  }
+  .sum-best, .sum-worst {
+    font-size: 12px;
+    padding: 6px 8px;
+    border-radius: 7px;
+    font-weight: 500;
+    margin-bottom: 4px;
+    line-height: 1.4;
+  }
+  .sum-best  { background: var(--green-pale); color: var(--green); }
+  .sum-worst { background: var(--red-pale);   color: var(--red); }
+  .sum-sub { font-size: 10px; color: var(--text-light); margin-top: 2px; }
+
+  /* ── FOOTER ──────────────────────────────────── */
+  .report-footer {
+    background: var(--navy);
+    color: rgba(255,255,255,0.4);
+    text-align: center;
+    padding: 32px 40px;
+    font-size: 12px;
+    font-family: 'DM Mono', monospace;
+    letter-spacing: 0.06em;
+  }
+  .report-footer strong { color: rgba(255,255,255,0.7); }
+
+  /* ── ANIMATIONS ──────────────────────────────── */
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(16px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  .reveal { opacity: 0; transform: translateY(20px); transition: opacity 0.6s ease, transform 0.6s ease; }
+  .reveal.visible { opacity: 1; transform: translateY(0); }
+
+  /* ── RESPONSIVE ──────────────────────────────── */
+  @media (max-width: 900px) {
+    .hero { padding: 48px 28px; }
+    .kpi-strip { grid-template-columns: repeat(2,1fr); }
+    .sticky-nav { padding: 0 20px; }
+    .main { padding: 40px 20px; }
+    .insight-grid { grid-template-columns: 1fr; }
+    .action-grid { grid-template-columns: 1fr; }
+    .summary-grid { grid-template-columns: repeat(2,1fr); }
+  }
+</style>
+</head>
+<body>
+
+<!-- ── HERO ──────────────────────────────────────────────────────── -->
+<div class="hero">
+  <p class="hero-eyebrow">Confidential &nbsp;·&nbsp; May 2026 &nbsp;·&nbsp; Internal Report</p>
+  <h1>GCC Logistics<br><em>Cost Analysis</em></h1>
+  <p class="hero-meta">
+    <span>📦 93,940 orders</span>
+    <span>🗓 1–31 May 2026</span>
+    <span>🌍 Bahrain · Kuwait · Oman · Qatar</span>
+  </p>
+  <div class="kpi-strip">
+    <div class="kpi-card danger">
+      <div class="kpi-value">25.7%</div>
+      <div class="kpi-label">Overall cost ratio<br><small style="opacity:.6">Target: &lt;25%</small></div>
+    </div>
+    <div class="kpi-card danger">
+      <div class="kpi-value">61.5%</div>
+      <div class="kpi-label">Orders over threshold<br><small style="opacity:.6">57,772 shipments</small></div>
+    </div>
+    <div class="kpi-card warn">
+      <div class="kpi-value">AED 1.98M</div>
+      <div class="kpi-label">Addressable savings<br><small style="opacity:.6">if capped at 25%</small></div>
+    </div>
+    <div class="kpi-card ok">
+      <div class="kpi-value">37.7%</div>
+      <div class="kpi-label">Of total logistics spend<br><small style="opacity:.6">optimisable</small></div>
+    </div>
+  </div>
+</div>
+
+<!-- ── NAV ───────────────────────────────────────────────────────── -->
+<nav class="sticky-nav">
+  <a class="nav-link" href="#country">Country</a>
+  <a class="nav-link" href="#weight">Weight</a>
+  <a class="nav-link" href="#items">Item count</a>
+  <a class="nav-link" href="#revenue">Order value</a>
+  <a class="nav-link" href="#category">Category</a>
+  <a class="nav-link" href="#actions">Actions</a>
+  <a class="nav-link" href="#summary">Summary</a>
+</nav>
+
+<!-- ── MAIN ──────────────────────────────────────────────────────── -->
+<div class="main">
+
+  <div class="alert-banner reveal">
+    <span class="alert-icon">⚠️</span>
+    <div>Overall logistics spend is <strong>25.7% of revenue</strong> — above the 25% target. But the headline masks a more severe problem: the median individual order costs <strong>32.5%</strong> of its revenue. Three root causes drive this: <strong>single-item orders</strong> (65% of volume, 63.6% avg cost ratio), <strong>low-value orders</strong> under AED 100 (structurally loss-making), and <strong>heavy/bulky categories</strong> where pricing doesn't reflect freight cost.
+    </div>
+  </div>
+
+  <!-- ── SECTION 1: COUNTRY ──────────────────────────────────────── -->
+  <div class="section reveal" id="country">
+    <div class="section-header">
+      <span class="section-num">01 ·</span>
+      <h2>Performance by Destination Country</h2>
+    </div>
+    <p class="section-intro">Two of four markets are above the cost threshold at the country level. Only Bahrain is comfortably within target.</p>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Country</th>
+            <th>Orders</th>
+            <th>Revenue (AED)</th>
+            <th>Logistics cost (AED)</th>
+            <th>Cost % of revenue</th>
+            <th>Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td>🇴🇲 Oman</td><td>16,135</td><td>3,031,708</td><td>923,516</td><td><strong>30.5%</strong></td><td><span class="pill pill-red">Over threshold</span></td></tr>
+          <tr><td>🇰🇼 Kuwait</td><td>30,294</td><td>6,635,728</td><td>1,847,439</td><td><strong>27.8%</strong></td><td><span class="pill pill-red">Over threshold</span></td></tr>
+          <tr><td>🇶🇦 Qatar</td><td>30,625</td><td>7,309,875</td><td>1,809,438</td><td><strong>24.8%</strong></td><td><span class="pill pill-amber">Borderline</span></td></tr>
+          <tr><td>🇧🇭 Bahrain</td><td>16,886</td><td>3,466,384</td><td>678,648</td><td><strong>19.6%</strong></td><td><span class="pill pill-green">Within target</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="insight-grid">
+      <div class="insight-card red-card"><div class="ic-label">Watch</div><div class="ic-title">Oman is the most expensive per order</div><div class="ic-body">Despite lower volume, Oman's 30.5% ratio suggests unfavourable carrier pricing on the OM lane or a heavier product mix vs. other markets.</div></div>
+      <div class="insight-card amber-card"><div class="ic-label">Risk</div><div class="ic-title">Kuwait has highest absolute cost</div><div class="ic-body">AED 1.85M in total logistics spend — the largest of any market. Even a 2–3% efficiency gain on the KW lane would produce meaningful savings.</div></div>
+      <div class="insight-card blue-card"><div class="ic-label">Benchmark</div><div class="ic-title">Why does Bahrain outperform?</div><div class="ic-body">Bahrain orders average 2.84 kg (vs 3.0 kg elsewhere) and slightly higher revenue per shipment. Smaller, denser orders reduce per-unit freight cost.</div></div>
+    </div>
+  </div>
+
+  <!-- ── SECTION 2: WEIGHT ───────────────────────────────────────── -->
+  <div class="section reveal" id="weight">
+    <div class="section-header">
+      <span class="section-num">02 ·</span>
+      <h2>Impact of Shipment Weight</h2>
+    </div>
+    <p class="section-intro">Weight is one of the strongest predictors of a cost ratio breach. Cost as a share of revenue rises sharply beyond 2 kg and becomes catastrophic above 10 kg.</p>
+
+    <div class="chart-section">
+      <div class="chart-title">Average cost % of revenue by weight band</div>
+      <div id="weightChart"></div>
+    </div>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>Weight range</th><th>Orders</th><th>Avg cost %</th><th>Median cost %</th><th>% over 25%</th><th>Avg revenue</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>0–0.5 kg</td><td>13,616</td><td><span class="pill pill-red">44.0%</span></td><td>30.2%</td><td>58.5%</td><td>AED 147</td></tr>
+          <tr><td>0.5–1 kg</td><td>31,754</td><td><span class="pill pill-red">41.9%</span></td><td>28.1%</td><td>55.4%</td><td>AED 164</td></tr>
+          <tr><td>1–2 kg</td><td>15,583</td><td><span class="pill pill-red">42.4%</span></td><td>26.8%</td><td>52.9%</td><td>AED 215</td></tr>
+          <tr><td>2–5 kg</td><td>19,195</td><td><span class="pill pill-red">56.3%</span></td><td>35.6%</td><td>66.3%</td><td>AED 238</td></tr>
+          <tr><td>5–10 kg</td><td>8,865</td><td><span class="pill pill-red">76.9%</span></td><td>47.1%</td><td>77.9%</td><td>AED 320</td></tr>
+          <tr><td>10–50 kg</td><td>4,831</td><td><span class="pill pill-red">113.2%</span></td><td>76.0%</td><td>88.1%</td><td>AED 496</td></tr>
+          <tr><td>50+ kg</td><td>96</td><td><span class="pill pill-red">284.6%</span></td><td>142.3%</td><td>97.9%</td><td>AED 878</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="insight-grid">
+      <div class="insight-card red-card"><div class="ic-label">Critical</div><div class="ic-title">Every band above 2 kg fails</div><div class="ic-body">No weight band above 2 kg achieves an average cost ratio below 25%. The problem is structural — both heavy goods pricing and product mix need to change.</div></div>
+      <div class="insight-card red-card"><div class="ic-label">Loss-making</div><div class="ic-title">10–50 kg: logistics exceeds revenue</div><div class="ic-body">At 113% average cost ratio, shipping large items costs AED 1.13 for every AED 1.00 earned. These 4,831 shipments need immediate pricing intervention.</div></div>
+      <div class="insight-card blue-card"><div class="ic-label">Opportunity</div><div class="ic-title">Revenue density falls sharply with weight</div><div class="ic-body">Light items yield AED 709/kg vs just AED 11.5/kg for the heaviest shipments. A per-kg surcharge above 5 kg has a clear business case.</div></div>
+    </div>
+  </div>
+
+  <!-- ── SECTION 3: ITEMS ────────────────────────────────────────── -->
+  <div class="section reveal" id="items">
+    <div class="section-header">
+      <span class="section-num">03 ·</span>
+      <h2>Impact of Items per Order</h2>
+    </div>
+    <p class="section-intro">Item count is the single most actionable lever. Cost ratio drops dramatically with consolidation. Single-item orders — 65.3% of volume — are the primary driver of breaches.</p>
+
+    <div class="chart-section">
+      <div class="chart-title">Cost % by number of items per order</div>
+      <div id="itemChart"></div>
+    </div>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>Items per order</th><th>Orders</th><th>Avg cost %</th><th>% over threshold</th><th>Avg revenue (AED)</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>1 item</td><td>61,375</td><td><span class="pill pill-red">63.6%</span></td><td>69.6%</td><td>207</td></tr>
+          <tr><td>2 items</td><td>14,267</td><td><span class="pill pill-red">38.0%</span></td><td>57.8%</td><td>190</td></tr>
+          <tr><td>3 items</td><td>7,300</td><td><span class="pill pill-red">30.1%</span></td><td>47.5%</td><td>221</td></tr>
+          <tr><td>4 items</td><td>4,190</td><td><span class="pill pill-amber">26.5%</span></td><td>36.2%</td><td>257</td></tr>
+          <tr><td>5 items</td><td>2,716</td><td><span class="pill pill-green">24.5%</span></td><td>30.8%</td><td>285</td></tr>
+          <tr><td>6 items</td><td>1,701</td><td><span class="pill pill-green">23.4%</span></td><td>26.6%</td><td>316</td></tr>
+          <tr><td>7–10 items</td><td>1,612</td><td><span class="pill pill-green">20.0%</span></td><td>22.2%</td><td>390</td></tr>
+          <tr><td>10+ items</td><td>393</td><td><span class="pill pill-green">18.6%</span></td><td>19.9%</td><td>432</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="insight-grid">
+      <div class="insight-card red-card"><div class="ic-label">Priority</div><div class="ic-title">65.3% of orders have 1 item</div><div class="ic-body">61,375 single-item shipments averaging 63.6% cost ratio. These are the highest-priority segment for consolidation and bundling incentives.</div></div>
+      <div class="insight-card amber-card"><div class="ic-label">Tipping point</div><div class="ic-title">5 items = below threshold</div><div class="ic-body">Orders with 5+ items drop below the 25% target on average. This makes "5 items = free shipping" a rational and achievable customer incentive.</div></div>
+      <div class="insight-card blue-card"><div class="ic-label">Quick win</div><div class="ic-title">+1 item halves the ratio</div><div class="ic-body">Adding just one item to a single-item order drops average cost ratio from 63.6% to 38.0% — a 40% improvement from the simplest possible consolidation.</div></div>
+    </div>
+  </div>
+
+  <!-- ── SECTION 4: REVENUE ──────────────────────────────────────── -->
+  <div class="section reveal" id="revenue">
+    <div class="section-header">
+      <span class="section-num">04 ·</span>
+      <h2>Impact of Order Revenue Value</h2>
+    </div>
+    <p class="section-intro">Very low-value orders have logistics costs that overwhelm revenue entirely. The threshold where cost ratio drops below 25% is consistently at orders above AED 200.</p>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>Order value</th><th>Orders</th><th>Avg cost %</th><th>% over threshold</th><th>Avg weight (kg)</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>Under AED 25</td><td>5,376</td><td><span class="pill pill-red">195.1%</span></td><td>100.0%</td><td>1.1 kg</td></tr>
+          <tr><td>AED 25–50</td><td>13,756</td><td><span class="pill pill-red">87.4%</span></td><td>98.6%</td><td>1.3 kg</td></tr>
+          <tr><td>AED 50–100</td><td>22,768</td><td><span class="pill pill-red">54.5%</span></td><td>88.6%</td><td>1.9 kg</td></tr>
+          <tr><td>AED 100–200</td><td>23,352</td><td><span class="pill pill-red">35.2%</span></td><td>51.2%</td><td>2.8 kg</td></tr>
+          <tr><td>AED 200–500</td><td>21,282</td><td><span class="pill pill-green">24.2%</span></td><td>28.0%</td><td>4.7 kg</td></tr>
+          <tr><td>AED 500–1,000</td><td>4,954</td><td><span class="pill pill-green">14.4%</span></td><td>12.2%</td><td>6.2 kg</td></tr>
+          <tr><td>Over AED 1,000</td><td>2,452</td><td><span class="pill pill-green">11.9%</span></td><td>5.5%</td><td>7.0 kg</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="insight-grid">
+      <div class="insight-card red-card"><div class="ic-label">Urgent</div><div class="ic-title">44% of orders under AED 100</div><div class="ic-body">41,500 orders averaging 54–195% cost ratio. Setting a minimum order value of AED 100 or adding a small-order surcharge (AED 15–25) would directly address the worst tier.</div></div>
+      <div class="insight-card amber-card"><div class="ic-label">Target</div><div class="ic-title">AED 200 is the tipping point</div><div class="ic-body">Orders in the AED 200–500 range average 24.2% — just below threshold. Growing average order value into this band through upsells should be a core commercial goal.</div></div>
+      <div class="insight-card blue-card"><div class="ic-label">Strength</div><div class="ic-title">High-value orders are very efficient</div><div class="ic-body">Orders above AED 500 average just 11.9–14.4% cost ratio. Promoting premium and high-value SKUs through catalogue and marketing materially lowers the blended ratio.</div></div>
+    </div>
+  </div>
+
+  <!-- ── SECTION 5: CATEGORY ─────────────────────────────────────── -->
+  <div class="section reveal" id="category">
+    <div class="section-header">
+      <span class="section-num">05 ·</span>
+      <h2>Performance by Product Category</h2>
+    </div>
+    <p class="section-intro">Seven categories have average cost ratios above 90% — logistics costs consistently exceed or nearly match revenue. These cannot be fixed by routing optimisation alone; pricing must change.</p>
+
+    <div class="chart-section">
+      <div class="chart-title">Average cost % by category</div>
+      <div id="catChart"></div>
+    </div>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>Category</th><th>Orders</th><th>Avg cost %</th><th>% over 25%</th><th>Avg revenue</th><th>Avg weight</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>Furniture</td><td>995</td><td><span class="pill pill-red">138.4%</span></td><td>95.7%</td><td>AED 183</td><td>16.1 kg</td></tr>
+          <tr><td>Bath / Bedding</td><td>1,070</td><td><span class="pill pill-red">123.0%</span></td><td>91.5%</td><td>AED 99</td><td>5.1 kg</td></tr>
+          <tr><td>Stationery / Office</td><td>747</td><td><span class="pill pill-red">119.5%</span></td><td>80.1%</td><td>AED 108</td><td>2.5 kg</td></tr>
+          <tr><td>Grocery</td><td>622</td><td><span class="pill pill-red">113.0%</span></td><td>76.5%</td><td>AED 135</td><td>2.9 kg</td></tr>
+          <tr><td>Home Improvement</td><td>2,936</td><td><span class="pill pill-red">108.5%</span></td><td>83.0%</td><td>AED 130</td><td>3.7 kg</td></tr>
+          <tr><td>Kitchen / Dining</td><td>3,033</td><td><span class="pill pill-red">103.8%</span></td><td>86.2%</td><td>AED 120</td><td>3.4 kg</td></tr>
+          <tr><td>Sports / Outdoor</td><td>3,401</td><td><span class="pill pill-red">90.6%</span></td><td>88.8%</td><td>AED 235</td><td>11.2 kg</td></tr>
+          <tr><td>Baby Consumables</td><td>1,338</td><td><span class="pill pill-red">84.2%</span></td><td>85.4%</td><td>AED 87</td><td>3.1 kg</td></tr>
+          <tr><td>Home Decor</td><td>1,485</td><td><span class="pill pill-red">84.1%</span></td><td>81.6%</td><td>AED 127</td><td>3.5 kg</td></tr>
+          <tr><td>Colour Cosmetics</td><td>2,102</td><td><span class="pill pill-red">64.6%</span></td><td>68.4%</td><td>AED 94</td><td>0.7 kg</td></tr>
+          <tr><td>Toys</td><td>7,745</td><td><span class="pill pill-red">60.8%</span></td><td>72.7%</td><td>AED 158</td><td>3.2 kg</td></tr>
+          <tr><td>Hair / Personal Care</td><td>11,887</td><td><span class="pill pill-red">48.7%</span></td><td>63.0%</td><td>AED 120</td><td>1.0 kg</td></tr>
+          <tr><td>Fragrance</td><td>3,925</td><td><span class="pill pill-red">32.2%</span></td><td>44.1%</td><td>AED 208</td><td>1.4 kg</td></tr>
+          <tr><td>EPC</td><td>1,348</td><td><span class="pill pill-red">34.2%</span></td><td>46.1%</td><td>AED 355</td><td>2.4 kg</td></tr>
+          <tr><td>Wearables</td><td>974</td><td><span class="pill pill-red">32.1%</span></td><td>31.6%</td><td>AED 444</td><td>0.8 kg</td></tr>
+          <tr><td>Laptops</td><td>162</td><td><span class="pill pill-green">14.3%</span></td><td>7.4%</td><td>AED 3,065</td><td>7.5 kg</td></tr>
+          <tr><td>Mobiles</td><td>537</td><td><span class="pill pill-green">8.9%</span></td><td>3.9%</td><td>AED 1,516</td><td>1.3 kg</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="insight-grid">
+      <div class="insight-card red-card"><div class="ic-label">Structural fix needed</div><div class="ic-title">7 categories are loss-making to ship</div><div class="ic-body">Furniture, bath/bedding, stationery, grocery, home improvement, kitchen/dining, and sports/outdoor all average above 90% cost ratio. Carrier optimisation alone cannot solve this.</div></div>
+      <div class="insight-card blue-card"><div class="ic-label">Benchmark</div><div class="ic-title">Electronics subsidise the rest</div><div class="ic-body">Laptops (14.3%) and mobiles (8.9%) are highly efficient. High revenue per kg means electronics effectively cross-subsidise poor-performing categories — a fragile model.</div></div>
+      <div class="insight-card amber-card"><div class="ic-label">Worst combos</div><div class="ic-title">Country × category creates outliers</div><div class="ic-body">Oman + Furniture (164.8%), Qatar + Stationery (152.6%), Kuwait + Furniture (142.2%). These specific combinations should be repriced or deprioritised immediately.</div></div>
+    </div>
+  </div>
+
+  <!-- ── SECTION 6: ACTIONS ──────────────────────────────────────── -->
+  <div class="section reveal" id="actions">
+    <div class="section-header">
+      <span class="section-num">06 ·</span>
+      <h2>Recommended Actions</h2>
+    </div>
+    <p class="section-intro">Prioritised by estimated impact on reducing the blended cost ratio below 25%. Actions 1 and 2 have the highest combined potential — addressing them alone could bring the blended ratio within target.</p>
+
+    <div class="action-grid">
+      <div class="action-card critical">
+        <div class="badge critical">⬤ Critical</div>
+        <div class="action-num">Action 01</div>
+        <div class="action-title">Enforce a minimum order value of AED 100</div>
+        <div class="action-body">Orders under AED 100 make up 44% of volume with average cost ratios of 54–195%. Set a cart minimum of AED 100, or charge a small-order delivery fee of AED 15–25 for orders below this threshold. This single change eliminates the most damaging tier and is the fastest path to ratio improvement.</div>
+      </div>
+      <div class="action-card critical">
+        <div class="badge critical">⬤ Critical</div>
+        <div class="action-num">Action 02</div>
+        <div class="action-title">Introduce bundle incentives to increase items per order</div>
+        <div class="action-body">Every additional item compresses the cost ratio significantly (1 item = 63.6%, 5 items = 24.5%). Add "add another item — free delivery" prompts at checkout, tiered free-shipping thresholds at AED 150 or 4+ items, and bundle deals on complementary categories. Target: raise average from 1.85 items to 3+ items.</div>
+      </div>
+      <div class="action-card high">
+        <div class="badge high">⬤ High impact</div>
+        <div class="action-num">Action 03</div>
+        <div class="action-title">Introduce per-kg logistics surcharge above 5 kg</div>
+        <div class="action-body">Shipments above 5 kg average 77–285% cost ratio. Introduce a per-kg surcharge (e.g. AED 5/kg above 5 kg) for furniture, sports equipment, and bath/bedding — or increase product pricing in these categories by 15–25% to absorb freight. This affects ~13,000 shipments currently operating at a loss.</div>
+      </div>
+      <div class="action-card high">
+        <div class="badge high">⬤ High impact</div>
+        <div class="action-num">Action 04</div>
+        <div class="action-title">Renegotiate Oman and Kuwait carrier contracts</div>
+        <div class="action-body">Both markets breach the threshold at the aggregate level. Benchmark carrier tariffs across OM and KW routes and renegotiate for volume-based rates. Consolidate shipments into less-frequent, higher-volume consignments. Introducing an economy delivery tier in these markets at a lower price could also shift the cost mix favourably.</div>
+      </div>
+      <div class="action-card high">
+        <div class="badge high">⬤ High impact</div>
+        <div class="action-num">Action 05</div>
+        <div class="action-title">Reprice or delist worst category × country combinations</div>
+        <div class="action-body">The highest-cost combinations (Oman + Furniture 164.8%, Qatar + Stationery 152.6%, Kuwait + Furniture 142.2%) require a direct response. Apply location-specific pricing, stop promoting these combinations, or remove the SKUs from the catalogue in those markets until unit economics are viable.</div>
+      </div>
+      <div class="action-card ops">
+        <div class="badge ops">⬤ Operational</div>
+        <div class="action-num">Action 06</div>
+        <div class="action-title">Implement real-time cost ratio check at checkout</div>
+        <div class="action-body">Build a pre-shipment cost ratio validation: any order where estimated logistics cost exceeds 25% of cart value triggers one of — (a) a recommended add-on product, (b) an economy shipping upsell, or (c) a transparent small-order surcharge. Creates a systematic guardrail that prevents the problem at source rather than managing it retrospectively.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── SECTION 7: SUMMARY ──────────────────────────────────────── -->
+  <div class="section reveal" id="summary">
+    <div class="section-header">
+      <span class="section-num">07 ·</span>
+      <h2>Summary Matrix</h2>
+    </div>
+    <p class="section-intro">Best and worst performing segments across all analysed dimensions. Red = above threshold, green = within target.</p>
+
+    <div class="summary-grid">
+      <div class="sum-card">
+        <div class="sum-dim">Country</div>
+        <div class="sum-best">🇧🇭 Bahrain<br><div class="sum-sub">19.6% avg cost ratio</div></div>
+        <div style="height:8px"></div>
+        <div class="sum-worst">🇴🇲 Oman<br><div class="sum-sub">30.5% avg cost ratio</div></div>
+      </div>
+      <div class="sum-card">
+        <div class="sum-dim">Weight</div>
+        <div class="sum-best">0.5–1 kg*<br><div class="sum-sub">41.9% avg cost ratio</div></div>
+        <div style="height:8px"></div>
+        <div class="sum-worst">50+ kg<br><div class="sum-sub">284.6% avg cost ratio</div></div>
+      </div>
+      <div class="sum-card">
+        <div class="sum-dim">Item count</div>
+        <div class="sum-best">10+ items<br><div class="sum-sub">18.6% avg cost ratio</div></div>
+        <div style="height:8px"></div>
+        <div class="sum-worst">1 item<br><div class="sum-sub">63.6% avg cost ratio</div></div>
+      </div>
+      <div class="sum-card">
+        <div class="sum-dim">Order value</div>
+        <div class="sum-best">AED 1,000+<br><div class="sum-sub">11.9% avg cost ratio</div></div>
+        <div style="height:8px"></div>
+        <div class="sum-worst">Under AED 25<br><div class="sum-sub">195.1% avg cost ratio</div></div>
+      </div>
+      <div class="sum-card">
+        <div class="sum-dim">Category</div>
+        <div class="sum-best">Mobiles<br><div class="sum-sub">8.9% avg cost ratio</div></div>
+        <div style="height:8px"></div>
+        <div class="sum-worst">Furniture<br><div class="sum-sub">138.4% avg cost ratio</div></div>
+      </div>
+    </div>
+    <p style="font-size:12px;color:var(--text-light);margin-top:12px;">* No weight band currently achieves the 25% target on average. The lightest orders are closest at 41.9%.</p>
+  </div>
+
+</div><!-- /main -->
+
+<!-- ── FOOTER ─────────────────────────────────────────────────────── -->
+<footer class="report-footer">
+  <strong>GCC Logistics Cost Analysis</strong> &nbsp;·&nbsp; May 2026 &nbsp;·&nbsp; Confidential &nbsp;·&nbsp; Based on 93,940 orders
+</footer>
+
+<script>
+// ── BAR CHART HELPER ──────────────────────────────────────────────
+function buildChart(containerId, data, maxPct) {
+  const el = document.getElementById(containerId);
+  if (!el) return;
+  const threshold = 25;
+  const scalePct = maxPct || Math.max(...data.map(d => d.val));
+
+  data.forEach(item => {
+    const row = document.createElement('div');
+    row.className = 'bar-row';
+
+    const label = document.createElement('div');
+    label.className = 'bar-label';
+    label.textContent = item.label;
+
+    const track = document.createElement('div');
+    track.className = 'bar-track';
+
+    const fill = document.createElement('div');
+    fill.className = 'bar-fill ' + (item.val > 100 ? 'over' : item.val > threshold ? 'over' : 'safe');
+    if (item.val > threshold && item.val <= 50) fill.className = 'bar-fill warn';
+    fill.style.width = '0%';
+    fill.innerHTML = `<span>${item.val}%</span>`;
+
+    // threshold marker
+    const tLine = document.createElement('div');
+    tLine.className = 'threshold-line';
+    tLine.style.left = (threshold / scalePct * 100) + '%';
+    tLine.title = '25% target';
+
+    track.appendChild(fill);
+    track.appendChild(tLine);
+    row.appendChild(label);
+    row.appendChild(track);
+    el.appendChild(row);
+
+    // animate in when visible
+    const observer = new IntersectionObserver(entries => {
+      entries.forEach(e => {
+        if (e.isIntersecting) {
+          fill.style.width = Math.min((item.val / scalePct) * 100, 100) + '%';
+          observer.disconnect();
+        }
+      });
+    }, { threshold: 0.1 });
+    observer.observe(track);
+  });
+}
+
+buildChart('weightChart', [
+  { label: '0–0.5 kg',  val: 44   },
+  { label: '0.5–1 kg',  val: 41.9 },
+  { label: '1–2 kg',    val: 42.4 },
+  { label: '2–5 kg',    val: 56.3 },
+  { label: '5–10 kg',   val: 76.9 },
+  { label: '10–50 kg',  val: 100  }, // capped for display
+  { label: '50+ kg',    val: 100  }, // capped for display
+], 120);
+
+buildChart('itemChart', [
+  { label: '1 item',     val: 63.6 },
+  { label: '2 items',    val: 38   },
+  { label: '3 items',    val: 30.1 },
+  { label: '4 items',    val: 26.5 },
+  { label: '5 items',    val: 24.5 },
+  { label: '6 items',    val: 23.4 },
+  { label: '7–10 items', val: 20   },
+  { label: '10+ items',  val: 18.6 },
+], 80);
+
+buildChart('catChart', [
+  { label: 'Furniture',          val: 100 },
+  { label: 'Bath/Bedding',       val: 100 },
+  { label: 'Stationery',         val: 100 },
+  { label: 'Grocery',            val: 100 },
+  { label: 'Home Improvement',   val: 100 },
+  { label: 'Kitchen/Dining',     val: 100 },
+  { label: 'Sports/Outdoor',     val: 90.6 },
+  { label: 'Baby Consumables',   val: 84.2 },
+  { label: 'Home Decor',         val: 84.1 },
+  { label: 'Colour Cosmetics',   val: 64.6 },
+  { label: 'Toys',               val: 60.8 },
+  { label: 'Hair/Personal Care', val: 48.7 },
+  { label: 'EPC',                val: 34.2 },
+  { label: 'Fragrance',          val: 32.2 },
+  { label: 'Wearables',          val: 32.1 },
+  { label: 'Laptops',            val: 14.3 },
+  { label: 'Mobiles',            val: 8.9  },
+], 110);
+
+// ── SCROLL REVEAL ─────────────────────────────────────────────────
+const revealEls = document.querySelectorAll('.reveal');
+const revealObserver = new IntersectionObserver(entries => {
+  entries.forEach(e => {
+    if (e.isIntersecting) {
+      e.target.classList.add('visible');
+      revealObserver.unobserve(e.target);
+    }
+  });
+}, { threshold: 0.06 });
+revealEls.forEach(el => revealObserver.observe(el));
+
+// ── ACTIVE NAV ────────────────────────────────────────────────────
+const sections = document.querySelectorAll('.section[id]');
+const navLinks = document.querySelectorAll('.nav-link');
+window.addEventListener('scroll', () => {
+  let cur = '';
+  sections.forEach(s => { if (window.scrollY >= s.offsetTop - 100) cur = s.id; });
+  navLinks.forEach(l => {
+    l.style.color = l.getAttribute('href') === '#' + cur ? 'var(--blue)' : '';
+    l.style.borderBottomColor = l.getAttribute('href') === '#' + cur ? 'var(--blue)' : 'transparent';
+  });
+}, { passive: true });
+</script>
+</body>
+</html>
